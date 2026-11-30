@@ -11,9 +11,6 @@ This module will be available in January 2027.
 
 ## API Design
 
-### Returned object 
-The return object is a dict of xarray dataset containing 
-
 ### Argopy integration
 
 `output_dir` is a  specified, only the `xr.Dataset` is return, otherwise netcdf file is created on disk.
@@ -27,7 +24,7 @@ af = ar.ArgoFloat(6903091)
 sprofs = af.sprof(cyc: int | List[int])
 
 # output object is a dict of xarray datasets. 
-type(sprofs) = ResultObject()
+type(sprofs) = SProfObject()
 sprofs.monodata = {1: xr.Dataset (cycle 1), ..., N: xr.Dataset (cycle N)}
 
 # multifile dataset can be generated using concat
