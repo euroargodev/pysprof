@@ -45,6 +45,9 @@ class SProf:
         FileNotFoundError
             If no meta file was found (``self.ds_meta`` is None).
             The whole float is abandoned.
+        ValueError
+            If no PARAMETER in meta file
+            The whole float is abandoned.
 
         Notes
         -----
@@ -54,12 +57,18 @@ class SProf:
           ``process_one_float`` :mono:`L249-L253`
         - meta file read, cycle abandoned (``synthfull = []``):
           ``ARGO_simplified_profile`` :mono:`L2449-L2484`
+        - no ``PARAMETER`` in meta file, every cycle fails:
+          ``ARGO_simplified_profile`` :mono:`L2818`
         """
 
         # MANDATORY : test meta file existence
         if self.ds_meta is None:
             raise FileNotFoundError("no meta file found --> abort all float process")
-        pass
+
+        # MANDATORY : PARAMETER field must be in meta file
+        if "PARAMETER" not in self.ds_meta:
+            raise ValueError("meta file does not contain PARAMETER --> abort all float process")
+
 
     def check_profiles(self,)-> None:
         """
