@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "pysprof"
 version = "0.1.0"
-description = "Python implementation of matsprof: Argo synthetic profile (S-PROF) generator"
+description = "Argo BGC synthetic profile generator"
 readme = "README.md"
 license = {text = "EUPL-1.2"}
 requires-python = ">=3.11"
 authors = [
-    {name = "Clement WEBER", email = "clement.weber@pokapok.org"},
+    {name = "Pysprof Developers", email = "clement.weber@pokapok.org"},
 ]
 dependencies = [
     "numpy<2.5",        # 2.5+ stubs need Python 3.12 syntax;

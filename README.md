@@ -2,7 +2,9 @@
 
 # Sprof generator in Python
 
-This tool is a Python implementation of [matsprof](https://github.com/euroargodev/matsprof), a stand-alone version of the "nc_create_synthetic_profile" tool used at the Coriolis GDAC to generate mono-cycle synthetic profile (S-PROF) files (from C and B mono-cycle (C-PROF and B-PROF) files).
+This Python library generates mono and multi-cycles synthetic BGC profiles from core and B mono-cycle data (local or remote). Synthetic profiles can be used in-memory or exported to Argo Netcdf CF compliant files to feed in your workflow (e.g. QC).
+
+This Python library implements the official Coriolis GDAC procedure (see [Matlab implementation here](https://github.com/euroargodev/matsprof), a stand-alone version of the "nc_create_synthetic_profile" tool)
 
 See http://doi.org/10.13155/55637 for details.
 
@@ -105,5 +107,5 @@ upstream of `SProfObject`.
 sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --dest="/my_floats/6903091"
 
 # mono-cycle:
-sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --dest="/my_floats/6903091/profiles"
+sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --cyc=12 --dest="/my_floats/6903091/profiles"
 ```
