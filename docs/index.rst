@@ -1,8 +1,10 @@
 pysprof documentation
 =====================
 
-Python port of `matsprof <https://github.com/euroargodev/matsprof>`_:
-builds Argo synthetic profiles (S-PROF) from core and BGC profile files.
+A Python library to generate Argo BGC Synthetic profiles. Support generation of mono and multi cycles.
+This library is a Python implementation of the 
+`Matlab codebase <https://github.com/euroargodev/matsprof>`_  maintained by Coriolis.
+
 
 .. toctree::
    :maxdepth: 2

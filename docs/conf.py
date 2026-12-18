@@ -7,8 +7,8 @@
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = 'pysprof'
-copyright = '2026, Guillaume Maze, Kevin Ballem, Clement Weber'
-author = 'Guillaume Maze, Kevin Ballem, Clement Weber'
+copyright = "2026-%s, Pysprof Developers" % datetime.datetime.now().year
+author = "Pysprof Developers"
 release = '0.1.0'
 
 # -- General configuration ---------------------------------------------------
@@ -35,4 +35,8 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-html_theme = 'alabaster'
+html_theme = 'sphinx_book_theme'
+html_theme_options = {
+    "repository_url": "https://github.com/euroargodev/pysprof",
+    "use_repository_button": True,
+}
