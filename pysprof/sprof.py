@@ -51,9 +51,9 @@ class SProf:
         MATLAB equivalent:
 
         - meta file existence, float abandoned:
-          ``process_one_float`` :mono:`L249-L253`
+          :matsprof:`mono:process_one_float:L249-L253`
         - meta file read, cycle abandoned (``synthfull = []``):
-          ``ARGO_simplified_profile`` :mono:`L2449-L2484`
+          :matsprof:`mono:ARGO_simplified_profile:L2449-L2484`
         """
 
         # MANDATORY : test meta file existence

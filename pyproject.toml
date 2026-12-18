@@ -48,7 +48,7 @@ python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
-exclude = ["^pysprof/tests/"]
+exclude = ["^pysprof/tests/", "^docs/"]
 
 [[tool.mypy.overrides]]
 module = ["argopy.*"]

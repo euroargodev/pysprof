@@ -1,4 +1,7 @@
 import datetime
+from pathlib import Path
+import sys 
+
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
@@ -23,11 +26,11 @@ numpydoc_show_class_members = False
 # Links to the MATLAB code of matsprof, at a fixed commit:
 # :mono:`L249-L253` -> create_mono_cycle_synthetic_profile.m#L249-L253
 matsprof_commit = '9c39233022c7c74ce981ff4fec4eeed6020e54d2'
-_matsprof_src = f'https://github.com/euroargodev/matsprof/blob/{matsprof_commit}/src/'
-extlinks = {
-    'mono': (_matsprof_src + 'create_mono_cycle_synthetic_profile.m#%s', 'mono %s'),
-    'multi': (_matsprof_src + 'create_multi_cycle_synthetic_profile.m#%s', 'multi %s'),
-}
+
+sys.path.append(str(Path('_ext').resolve()))
+
+extensions = ['sphinx.ext.autodoc', 'numpydoc', 'sphinx.ext.extlinks', 'matsprof']
+
 
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
