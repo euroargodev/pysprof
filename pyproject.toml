@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pysprof"
+version = "0.1.0"
+description = "Argo BGC synthetic profile generator"
+readme = "README.md"
+license = {text = "EUPL-1.2"}
+requires-python = ">=3.11"
+authors = [
+    {name = "Pysprof Developers", email = "clement.weber@pokapok.org"},
+]
+dependencies = [
+    "numpy<2.5",        # 2.5+ stubs need Python 3.12 syntax;
+    "xarray",
+    "netCDF4",
+    "argopy",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov",
+    "mypy",
+    "ruff",
+    "ipykernel>=7.4.0",
+]
+docs = [
+    "numpydoc>=1.11.0",
+    "sphinx>=9.0.4",
+    "sphinx-book-theme>=1.4.0",
+    "sphinx-copybutton>=0.5.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["pysprof"]
+exclude = ["pysprof/tests"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q"
+testpaths = ["pysprof/tests"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+exclude = ["^pysprof/tests/", "^docs/"]
+
+[[tool.mypy.overrides]]
+module = ["argopy.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F"]
