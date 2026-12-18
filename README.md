@@ -81,9 +81,11 @@ sprofs.multidata   # xr.Dataset (None until concat() is called)
 sprofs.concat(wmo_sprof_input_dir: Path | None = None)  # -> xr.Dataset, also stored in sprofs.multidata
 
 # export to NetCDF
-sprofs.to_netcdf(output_dir: Path | None = None) -> None    # writes one S-PROF file per cycle and direction
-sprofs.concat().to_netcdf(output_dir: Path | None = None)   # one multi-cycle file
+sprofs.export_to_netcdf(output_dir: Path | None = None, multi=False) -> None      # one S-PROF file per cycle and direction
+sprofs.export_to_netcdf(output_dir: Path | None = None, multi=True) -> None       # one multi-cycle file (from sprofs.multidata)
 ```
+
+Files are written with `netCDF4` (not `xr.Dataset.to_netcdf`), to keep fine control over the Argo output format.
 
 `SProfObject` only receives already opened `xr.Dataset` objects and does not depend on argopy.
 Other input sources (e.g. folders or datasets overriding part of the GDAC tree) could be added later,

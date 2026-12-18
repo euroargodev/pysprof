@@ -4,7 +4,7 @@
 import xarray as xr 
 
 
-class SProf:
+class SProfBuilder:
     """ Builder of all cycles processed by pysprof
 
     Parameters
@@ -22,7 +22,7 @@ class SProf:
     """
 
     def __init__(self, 
-                 meta: xr.Dataset | None, 
+                 meta: xr.Dataset, 
                  ls_profiles: dict
                  ):
         # store inputs
@@ -36,7 +36,8 @@ class SProf:
         self.monodata = None
         self.multidata = None
 
-
+    # TODO : deplace this functionality into sprof function. 
+    # SProf gets only ds_meta valid and ls_profiles not None
     def check_meta(self,)-> None:
         """Check that the meta file exists.
 
@@ -61,6 +62,8 @@ class SProf:
             raise FileNotFoundError("no meta file found --> abort all float process")
         pass
 
+    # TODO : deplace this functionality into sprof function. 
+    # same reason than check meta (to verify)
     def check_profiles(self,)-> None:
         """
         """
