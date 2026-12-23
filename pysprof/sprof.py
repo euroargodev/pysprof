@@ -5,7 +5,7 @@ import xarray as xr
 import warnings
 
 
-class SProf:
+class SProfBuilder:
     """ Builder of all cycles processed by pysprof
 
     Parameters
@@ -23,7 +23,7 @@ class SProf:
     """
 
     def __init__(self, 
-                 meta: xr.Dataset | None, 
+                 meta: xr.Dataset, 
                  ls_profiles: dict
                  ):
         # store inputs
@@ -37,7 +37,8 @@ class SProf:
         self.monodata = None
         self.multidata = None
 
-
+    # TODO : deplace this functionality into sprof function. 
+    # SProf gets only ds_meta valid and ls_profiles not None
     def check_meta(self,)-> None:
         """Check that the meta file exists.
 
@@ -55,11 +56,9 @@ class SProf:
         MATLAB equivalent:
 
         - meta file existence, float abandoned:
-          ``process_one_float`` :mono:`L249-L253`
+          :matsprof:`mono:process_one_float:L249-L253`
         - meta file read, cycle abandoned (``synthfull = []``):
-          ``ARGO_simplified_profile`` :mono:`L2449-L2484`
-        - no ``PARAMETER`` in meta file, every cycle fails:
-          ``ARGO_simplified_profile`` :mono:`L2818`
+          :matsprof:`mono:ARGO_simplified_profile:L2449-L2484`
         """
 
         # MANDATORY : test meta file existence
@@ -73,6 +72,8 @@ class SProf:
 
 
 
+    # TODO : deplace this functionality into sprof function. 
+    # same reason than check meta (to verify)
     def check_profiles(self, ls_profiles: dict) -> dict:
         """Remove cycles without any file and warn about missing B files.
 

@@ -1,5 +1,5 @@
 API reference
 =============
 
-.. autoclass:: pysprof.sprof.SProf
+.. autoclass:: pysprof.sprof.SProfBuilder
    :members:

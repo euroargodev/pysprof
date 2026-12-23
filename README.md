@@ -2,7 +2,9 @@
 
 # Sprof generator in Python
 
-This tool is a Python implementation of [matsprof](https://github.com/euroargodev/matsprof), a stand-alone version of the "nc_create_synthetic_profile" tool used at the Coriolis GDAC to generate mono-cycle synthetic profile (S-PROF) files (from C and B mono-cycle (C-PROF and B-PROF) files).
+This Python library generates mono and multi-cycles synthetic BGC profiles from core and B mono-cycle data (local or remote). Synthetic profiles can be used in-memory or exported to Argo Netcdf CF compliant files to feed in your workflow (e.g. QC).
+
+This Python library implements the official Coriolis GDAC procedure (see [Matlab implementation here](https://github.com/euroargodev/matsprof), a stand-alone version of the "nc_create_synthetic_profile" tool)
 
 See http://doi.org/10.13155/55637 for details.
 
@@ -79,9 +81,11 @@ sprofs.multidata   # xr.Dataset (None until concat() is called)
 sprofs.concat(wmo_sprof_input_dir: Path | None = None)  # -> xr.Dataset, also stored in sprofs.multidata
 
 # export to NetCDF
-sprofs.to_netcdf(output_dir: Path | None = None) -> None    # writes one S-PROF file per cycle and direction
-sprofs.concat().to_netcdf(output_dir: Path | None = None)   # one multi-cycle file
+sprofs.export_to_netcdf(output_dir: Path | None = None, multi=False) -> None      # one S-PROF file per cycle and direction
+sprofs.export_to_netcdf(output_dir: Path | None = None, multi=True) -> None       # one multi-cycle file (from sprofs.multidata)
 ```
+
+Files are written with `netCDF4` (not `xr.Dataset.to_netcdf`), to keep fine control over the Argo output format.
 
 `SProfObject` only receives already opened `xr.Dataset` objects and does not depend on argopy.
 Other input sources (e.g. folders or datasets overriding part of the GDAC tree) could be added later,
@@ -105,5 +109,5 @@ upstream of `SProfObject`.
 sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --dest="/my_floats/6903091"
 
 # mono-cycle:
-sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --dest="/my_floats/6903091/profiles"
+sprof make --gdac-root="/path/to/gdac_root" --wmo=6903091 --cyc=12 --dest="/my_floats/6903091/profiles"
 ```
