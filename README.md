@@ -63,7 +63,7 @@ sprofs = sprof(gdac_root: Path,      # local GDAC copy, see "Input data"
 ```
 
 
-### Result: `SProfObject`
+### Result: `SProfBuilder`
 
 Both entry points return the same object.
 
@@ -87,9 +87,9 @@ sprofs.export_to_netcdf(output_dir: Path | None = None, multi=True) -> None     
 
 Files are written with `netCDF4` (not `xr.Dataset.to_netcdf`), to keep fine control over the Argo output format.
 
-`SProfObject` only receives already opened `xr.Dataset` objects and does not depend on argopy.
+`SProfBuilder` only receives already opened `xr.Dataset` objects and does not depend on argopy.
 Other input sources (e.g. folders or datasets overriding part of the GDAC tree) could be added later,
-upstream of `SProfObject`.
+upstream of `SProfBuilder`.
 
 
 ### Errors
