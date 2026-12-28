@@ -69,8 +69,9 @@ Both entry points return the same object.
 
 ```python
 # mono-cycle datasets, one per cycle and direction
-# all keys are strings, with a "D" suffix for descending profiles
-sprofs.monodata    # {"1": xr.Dataset, "1D": xr.Dataset, ..., "N": xr.Dataset}
+# keys follow the argopy convention for synthetic (S) profile files:
+# all strings, "S" prefix, "D" suffix for descending profiles
+sprofs.monodata    # {"S1": xr.Dataset, "S1D": xr.Dataset, ..., "SN": xr.Dataset}
 
 # multi-cycle dataset, built from the mono-cycle datasets
 sprofs.concat()    # -> xr.Dataset, also stored in sprofs.multidata
