@@ -16,21 +16,70 @@ from pysprof.file_selection import (
 # register on ArgoFloat : af.sprof(cyc, descending)
 @register_ArgoFloat_extension("sprof", ArgoFloat)
 class SProfExtension(ArgoFloatExtension):
-    """
-    ...
+    """Argopy extension that computes the synthetic profiles of a float: ``af.sprof()``.
+
+    Registered on :class:`argopy.ArgoFloat` under the name ``sprof`` when
+    ``pysprof.accessors`` is imported. argopy gives the float to the extension as ``self._obj``.
+
+    ``af.sprof(cyc, descending)`` selects, opens and checks the meta and profile
+    files of the float, then builds and processes all cycles with
+    :class:`~pysprof.sprof_builder.SProfBuilder`. See :meth:`__call__`.
+
+    Examples
+    --------
+    >>> import pysprof.accessors  # register af.sprof
+    >>> from argopy import ArgoFloat
+    >>> af = ArgoFloat(6901580, host="/path/to/gdac")
+    >>> sprofs = af.sprof()                          # all cycles
+    >>> sprofs = af.sprof(cyc=[1, 2], descending=False)
     """
 
     def __call__(self, cyc: int | str | list | None = None, descending: bool = True) -> SProfBuilder:
-        """
-        ...
+        """Compute the synthetic profiles of the float from ArgoFloat object.
+
+        Steps: 
+            check the meta file, 
+            select the core and B profile files to process,
+            open them (argopy cast), 
+            group them by cycle and direction, 
+            build and process all cycles with :class:`~pysprof.sprof_builder.SProfBuilder`.
+
+        Parameters
+        ----------
+        cyc : int | str | list | None, default None
+            Cycles to process, ex: ``3``, ``"3"``, ``[1, 2]``. None means all cycles.
+        descending : bool, default True
+            If False, descending profiles are not processed.
+
+        Returns
+        -------
+        SProfBuilder
+            Built and processed, synthetic profiles in ``monodata``.
+
+        Raises
+        ------
+        FileNotFoundError
+            If the float has no meta file, or no core and B profile file to process.
+            The whole float is abandoned.
+        ValueError
+            If the meta file has no ``PARAMETER`` field (whole float abandoned)
+            If a value of ``cyc`` cannot be read as an int.
+
+        Warns
+        -----
+        UserWarning
+            For each requested cycle without any core or B file
+            
         Notes
         -----
         MATLAB equivalent:
-    
+
         - meta file existence, float abandoned:
-            :matsprof:`mono:process_one_float:L249-L253`
+          :matsprof:`mono:process_one_float:L249-L253`
         - meta file read, cycle abandoned (``synthfull = []``):
-            :matsprof:`mono:ARGO_simplified_profile:L2449-L2484`
+          :matsprof:`mono:ARGO_simplified_profile:L2449-L2484`
+        - profile files listing (core and B, S ignored):
+          :matsprof:`mono:process_one_float:L255-L273`
         """
         # the ArgoFloat instance (given by argopy)
         af = self._obj
