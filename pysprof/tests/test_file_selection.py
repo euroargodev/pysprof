@@ -2,6 +2,7 @@ import pytest
 
 from pysprof.file_selection import (
     argopy_key_to_internal,
+    build_cycle_datasets,
     filter_profiles,
     normalize_cyc,
     warn_missing_b_files,
@@ -25,6 +26,27 @@ from pysprof.file_selection import (
 def test_argopy_key_to_internal(key, expected):
     """Read cycle number, direction and kind of the 4 kinds of key."""
     assert argopy_key_to_internal(key) == expected
+
+
+# ----------------------------------------------------------------------
+# build_cycle_datasets
+# ----------------------------------------------------------------------
+# the datasets are only stored, not read : a string is enough
+
+
+def test_build_cycle_datasets():
+    """Group the datasets by cycle and direction, None for a missing core or B file."""
+    datasets = {
+        3: "ds 3",
+        "B3": "ds B3",  # cycle 3 ascending : core + B
+        "3D": "ds 3D",  # cycle 3 descending : core only
+        "B4": "ds B4",  # cycle 4 ascending : B only
+    }
+    assert build_cycle_datasets(datasets) == {
+        (3, "A"): {"core": "ds 3", "b": "ds B3"},
+        (3, "D"): {"core": "ds 3D", "b": None},
+        (4, "A"): {"core": None, "b": "ds B4"},
+    }
 
 
 # ----------------------------------------------------------------------

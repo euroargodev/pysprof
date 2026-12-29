@@ -1,6 +1,5 @@
 # accessor file register for argopy library
 
-import xarray as xr
 from argopy import ArgoFloat
 from argopy.stores.float.extensions import register_ArgoFloat_extension, ArgoFloatExtension
 from pysprof.sprof_builder import SProfBuilder
