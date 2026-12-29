@@ -6,7 +6,7 @@ from argopy.stores.float.extensions import register_ArgoFloat_extension, ArgoFlo
 from pysprof.sprof_builder import SProfBuilder
 from pysprof.file_selection import (
     normalize_cyc,
-    parse_key,
+    argopy_key_to_internal,
     filter_profiles,
     warn_missing_b_files,
 )
@@ -111,7 +111,7 @@ class SProfExtension(ArgoFloatExtension):
         # ex : {(23, "A"): {"core": ds, "b": ds}, (1, "A"): {"core": None, "b": ds}, ...}
         cycle_datasets: dict[tuple[int, str], dict[str, xr.Dataset | None]] = {}
         for key in filtered:
-            cycle_number, direction, kind = parse_key(key)
+            cycle_number, direction, kind = argopy_key_to_internal(key)
 
             # first file seen for this cycle and direction : create its entry, no file yet
             group = (cycle_number, direction)

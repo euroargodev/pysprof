@@ -4,12 +4,13 @@ import warnings
 
 
 # ----------------------------------------------------------------------
-# 1) keys : read the keys of af.ls_profiles() (ex : "B23D" --> (23, "D", "b"))
+# 1) keys : convert between the argopy keys of af.ls_profiles() and the internal
+#    convention of pysprof (ex : "B23D" <--> (23, "D", "b"))
 # ----------------------------------------------------------------------
 
 
-def parse_key(key: int | str) -> tuple[int, str, str]:
-    """Read cycle number, direction and kind in a core or B key of ``af.ls_profiles()``.
+def argopy_key_to_internal(key: int | str) -> tuple[int, str, str]:
+    """Convert a core or B key of ``af.ls_profiles()`` to the internal convention of pysprof.
 
     Parameters
     ----------
@@ -32,12 +33,12 @@ def parse_key(key: int | str) -> tuple[int, str, str]:
     return cycle_number, direction, kind
 
 
-def key_for(cycle_number: int, direction: str, kind: str) -> str:
+def internal_to_argopy_key(cycle_number: int, direction: str, kind: str) -> str:
     """
-    inverse of parse_key to recreate monodata dict
+    inverse of argopy_key_to_internal to recreate monodata dict
     """
     # TODO : not implemented yet
-    raise NotImplementedError("key_for is not implemented yet")
+    raise NotImplementedError("internal_to_argopy_key is not implemented yet")
 
 
 # ----------------------------------------------------------------------
@@ -113,7 +114,7 @@ def filter_profiles(available: dict, cyc: list[int] | None, descending: bool) ->
             continue
 
         # keep only requested cycles and directions
-        cycle_number, direction, _ = parse_key(key)  # kind not needed here
+        cycle_number, direction, _ = argopy_key_to_internal(key)  # kind not needed here
         if cyc is not None and cycle_number not in cyc:
             continue
         if direction == "D" and not descending:
@@ -155,7 +156,7 @@ def check_requested_cycles(cyc: list[int] | None, filtered: dict) -> None:
     # ex : {23: path, "B1": path, "B23": path} --> {1, 23}
     found = set()
     for key in filtered:
-        cycle_number, _, _ = parse_key(key)  # direction and kind not needed here
+        cycle_number, _, _ = argopy_key_to_internal(key)  # direction and kind not needed here
         found.add(cycle_number)
 
     # ex : cyc = [1, 23, 99] --> warning for cycle 99

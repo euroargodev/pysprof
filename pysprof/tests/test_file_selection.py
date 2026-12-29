@@ -1,15 +1,15 @@
 import pytest
 
 from pysprof.file_selection import (
+    argopy_key_to_internal,
     filter_profiles,
     normalize_cyc,
-    parse_key,
     warn_missing_b_files,
 )
 
 
 # ----------------------------------------------------------------------
-# parse_key
+# argopy_key_to_internal
 # ----------------------------------------------------------------------
 
 
@@ -22,9 +22,9 @@ from pysprof.file_selection import (
         ("B23D", (23, "D", "b")),
     ],
 )
-def test_parse_key(key, expected):
+def test_argopy_key_to_internal(key, expected):
     """Read cycle number, direction and kind of the 4 kinds of key."""
-    assert parse_key(key) == expected
+    assert argopy_key_to_internal(key) == expected
 
 
 # ----------------------------------------------------------------------
