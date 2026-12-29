@@ -32,11 +32,12 @@ def parse_key(key: int | str) -> tuple[int, str, str]:
     return cycle_number, direction, kind
 
 
-def key_for():
+def key_for(cycle_number: int, direction: str, kind: str) -> str:
     """
     inverse of parse_key to recreate monodata dict
     """
-    pass
+    # TODO : not implemented yet
+    raise NotImplementedError("key_for is not implemented yet")
 
 
 # ----------------------------------------------------------------------

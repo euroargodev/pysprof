@@ -5,8 +5,6 @@ from pathlib import Path
 
 from argopy import ArgoFloat
 
-# import needed to register af.sprof on ArgoFloat (side effect of the import)
-import pysprof.accessors  # noqa: F401
 from pysprof.sprof_builder import SProfBuilder
 
 def sprof_api(gdac_root: Path | str,
@@ -16,7 +14,8 @@ def sprof_api(gdac_root: Path | str,
     """ Open and compute synthetic profiles from a local copy of gdac """
 
     # Open ArgoFloat object
-    af = ArgoFloat(wmo, host=gdac_root)
+    # str : argopy does not accept a Path as host
+    af = ArgoFloat(wmo, host=str(gdac_root))
 
     # Call and return af.sprof() : computes the synthetic profiles
     sprofs: SProfBuilder = af.sprof(cyc, descending)

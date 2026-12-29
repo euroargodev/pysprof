@@ -21,9 +21,7 @@ class SProfExtension(ArgoFloatExtension):
     Registered on :class:`argopy.ArgoFloat` under the name ``sprof`` when
     ``pysprof.accessors`` is imported. argopy gives the float to the extension as ``self._obj``.
 
-    ``af.sprof(cyc, descending)`` selects, opens and checks the meta and profile
-    files of the float, then builds and processes all cycles with
-    :class:`~pysprof.sprof_builder.SProfBuilder`. See :meth:`__call__`.
+    See :meth:`__call__`.
 
     Examples
     --------
@@ -59,17 +57,24 @@ class SProfExtension(ArgoFloatExtension):
         Raises
         ------
         FileNotFoundError
-            If the float has no meta file, or no core and B profile file to process.
+            If the float has no meta file, or no core and B profile file to process
+            (see :func:`~pysprof.file_selection.filter_profiles`).
             The whole float is abandoned.
         ValueError
-            If the meta file has no ``PARAMETER`` field (whole float abandoned)
-            If a value of ``cyc`` cannot be read as an int.
+            If the meta file has no ``PARAMETER`` field, the whole float is abandoned
+            (see :meth:`~pysprof.sprof_builder.SProfBuilder.check_meta`).
+            If a value of ``cyc`` cannot be read as an int
+            (see :func:`~pysprof.file_selection.normalize_cyc`).
 
         Warns
         -----
         UserWarning
             For each requested cycle without any core or B file
-            
+            (see :func:`~pysprof.file_selection.check_requested_cycles`).
+        UserWarning
+            For each core-only cycle of a BGC float
+            (see :func:`~pysprof.file_selection.warn_missing_b_files`).
+
         Notes
         -----
         MATLAB equivalent:
@@ -79,7 +84,7 @@ class SProfExtension(ArgoFloatExtension):
         - meta file read, cycle abandoned (``synthfull = []``):
           :matsprof:`mono:ARGO_simplified_profile:L2449-L2484`
         - profile files listing (core and B, S ignored):
-          :matsprof:`mono:process_one_float:L255-L273`
+          see :func:`~pysprof.file_selection.filter_profiles`
         """
         # the ArgoFloat instance (given by argopy)
         af = self._obj
@@ -91,10 +96,6 @@ class SProfExtension(ArgoFloatExtension):
         except ValueError as err:
             raise FileNotFoundError("meta file not found --> " \
             "abort all float process") from err
-
-        # MANDATORY : PARAMETER field must be in meta file
-        if "PARAMETER" not in ds_meta:
-            raise ValueError("meta file does not contain PARAMETER --> abort all float process")
 
 
         # make cyc a list of int (None = all cycles)

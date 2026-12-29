@@ -8,8 +8,9 @@ class SProfBuilder:
     """Builder of the synthetic profiles of one float, all cycles.
 
     Receives the meta dataset and the profile datasets of the float, already
-    selected and checked (by ``af.sprof``). Everything it receives is
-    meant to be processed. Use :meth:`run` to build and process in one call.
+    selected (by ``af.sprof``). Everything it receives is meant to be processed.
+    The builder checks that its inputs have what it needs (:meth:`check_meta`).
+    Use :meth:`run` to build and process in one call.
 
     Parameters
     ----------
@@ -37,6 +38,11 @@ class SProfBuilder:
     multidata : None
         Multi-cycle dataset. TODO: built by ``concat``.
 
+    Raises
+    ------
+    ValueError
+        If the meta has no ``PARAMETER`` field (see :meth:`check_meta`).
+
     Notes
     -----
     Current state: the builder only stores its inputs. TODO: processing of the
@@ -57,6 +63,26 @@ class SProfBuilder:
         # ex : {"S1": ds, "S1D": ds, "S2": ds, ..., "S23": ds}
         self.monodata: dict[str, xr.Dataset] | None = None
         self.multidata = None
+
+        # check that the inputs have what the builder needs
+        self.check_meta()
+
+    def check_meta(self) -> None:
+        """Check that the meta dataset has the fields needed by the builder.
+
+        Raises
+        ------
+        ValueError
+            If the meta has no ``PARAMETER`` field. The whole float is abandoned.
+
+        Notes
+        -----
+        Not checked here by MATLAB: ``PARAMETER`` is read without condition for each cycle,
+        so every cycle fails and no S-profile is produced
+        :matsprof:`mono:ARGO_simplified_profile:L2816`
+        """
+        if "PARAMETER" not in self.ds_meta:
+            raise ValueError("meta file does not contain PARAMETER --> abort all float process")
 
     @classmethod
     def run(cls, meta: xr.Dataset, ls_profiles: dict) -> "SProfBuilder":
