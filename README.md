@@ -63,14 +63,15 @@ sprofs = sprof(gdac_root: Path,      # local GDAC copy, see "Input data"
 ```
 
 
-### Result: `SProfObject`
+### Result: `SProfBuilder`
 
 Both entry points return the same object.
 
 ```python
 # mono-cycle datasets, one per cycle and direction
-# all keys are strings, with a "D" suffix for descending profiles
-sprofs.monodata    # {"1": xr.Dataset, "1D": xr.Dataset, ..., "N": xr.Dataset}
+# keys follow the argopy convention for synthetic (S) profile files:
+# all strings, "S" prefix, "D" suffix for descending profiles
+sprofs.monodata    # {"S1": xr.Dataset, "S1D": xr.Dataset, ..., "SN": xr.Dataset}
 
 # multi-cycle dataset, built from the mono-cycle datasets
 sprofs.concat()    # -> xr.Dataset, also stored in sprofs.multidata
@@ -87,9 +88,9 @@ sprofs.export_to_netcdf(output_dir: Path | None = None, multi=True) -> None     
 
 Files are written with `netCDF4` (not `xr.Dataset.to_netcdf`), to keep fine control over the Argo output format.
 
-`SProfObject` only receives already opened `xr.Dataset` objects and does not depend on argopy.
+`SProfBuilder` only receives already opened `xr.Dataset` objects and does not depend on argopy.
 Other input sources (e.g. folders or datasets overriding part of the GDAC tree) could be added later,
-upstream of `SProfObject`.
+upstream of `SProfBuilder`.
 
 
 ### Errors
