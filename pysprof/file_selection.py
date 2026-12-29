@@ -41,6 +41,41 @@ def internal_to_argopy_key(cycle_number: int, direction: str, kind: str) -> str:
     raise NotImplementedError("internal_to_argopy_key is not implemented yet")
 
 
+def build_cycle_datasets(datasets: dict) -> dict:
+    """Group opened core and B profile datasets by cycle and direction.
+
+    Converts a dict with argopy keys into ``cycle_datasets``, the input of
+    :class:`~pysprof.sprof_builder.SProfBuilder`.
+
+    Parameters
+    ----------
+    datasets : dict
+        Opened core and B profile datasets, keys of ``af.ls_profiles()`` (not S, not aux),
+        ex: ``{4: ds, "B4": ds, "4D": ds}``.
+
+    Returns
+    -------
+    dict
+        ``{(cycle_number, direction): {"core": ds | None, "b": ds | None}}``,
+        ``None`` if the cycle has no file of this kind.
+    """
+    # ex : {4: ds, "B4": ds, "4D": ds}
+    #      --> {(4, "A"): {"core": ds, "b": ds}, (4, "D"): {"core": ds, "b": None}}
+    cycle_datasets: dict = {}
+    for key, ds in datasets.items():
+        cycle_number, direction, kind = argopy_key_to_internal(key)
+
+        # first file seen for this cycle and direction : create its entry, no file yet
+        group = (cycle_number, direction)
+        if group not in cycle_datasets:
+            cycle_datasets[group] = {"core": None, "b": None}
+
+        # store the dataset (core or b)
+        cycle_datasets[group][kind] = ds
+
+    return cycle_datasets
+
+
 # ----------------------------------------------------------------------
 # 2) filtering and checks : which files and cycles are kept
 # ----------------------------------------------------------------------

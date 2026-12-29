@@ -6,7 +6,7 @@ from argopy.stores.float.extensions import register_ArgoFloat_extension, ArgoFlo
 from pysprof.sprof_builder import SProfBuilder
 from pysprof.file_selection import (
     normalize_cyc,
-    argopy_key_to_internal,
+    build_cycle_datasets,
     filter_profiles,
     warn_missing_b_files,
 )
@@ -107,24 +107,20 @@ class SProfExtension(ArgoFloatExtension):
         available = af.ls_profiles()
         filtered = filter_profiles(available, cyc, descending)
 
-        # open the files and group them by cycle and direction
-        # ex : {(23, "A"): {"core": ds, "b": ds}, (1, "A"): {"core": None, "b": ds}, ...}
-        cycle_datasets: dict[tuple[int, str], dict[str, xr.Dataset | None]] = {}
+        # open the files, same keys as filtered
+        # ex : {3: path, "B3": path} --> {3: ds, "B3": ds}
+        datasets = {}
         for key in filtered:
-            cycle_number, direction, kind = argopy_key_to_internal(key)
+            datasets[key] = af.open_profile(key)
 
-            # first file seen for this cycle and direction : create its entry, no file yet
-            group = (cycle_number, direction)
-            if group not in cycle_datasets:
-                cycle_datasets[group] = {"core": None, "b": None}
-
-            # open the file and store its dataset (core or b)
-            cycle_datasets[group][kind] = af.open_profile(key)
+        # group the datasets by cycle and direction
+        # ex : {(23, "A"): {"core": ds, "b": ds}, (1, "A"): {"core": None, "b": ds}, ...}
+        cycle_datasets = build_cycle_datasets(datasets)
 
         # warn for each cycle without B file of a BGC float (core only is used)
         warn_missing_b_files(cycle_datasets)
 
-        # FROM HERE : files are SELECTED, OPENED and CHECKED. af is no longer used.
+        # FROM HERE : files are SELECTED and OPENED. af is no longer used.
         # everything given to SProfBuilder is meant to be processed
         # build and process all cycles
         return SProfBuilder.run(ds_meta, cycle_datasets)
