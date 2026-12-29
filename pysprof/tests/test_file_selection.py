@@ -116,21 +116,21 @@ def test_filter_profiles_nothing_to_process(available):
 
 def test_warn_missing_b_files_core_float(recwarn):
     """MATLAB parity: no warning for a core float (no B file at all), see warn_missing_b_files."""
-    ls_profiles = {
+    cycle_datasets = {
         (3, "A"): {"core": "ds", "b": None},
         (4, "A"): {"core": "ds", "b": None},
     }
-    warn_missing_b_files(ls_profiles)
+    warn_missing_b_files(cycle_datasets)
     assert len(recwarn) == 0
 
 
 def test_warn_missing_b_files_bgc_float(recwarn):
     """MATLAB parity: warning only for the core-only cycle of a BGC float,
     see warn_missing_b_files."""
-    ls_profiles = {
+    cycle_datasets = {
         (3, "A"): {"core": "ds", "b": "ds"},
         (4, "A"): {"core": "ds", "b": None},  # core-only cycle
     }
-    warn_missing_b_files(ls_profiles)
+    warn_missing_b_files(cycle_datasets)
     assert len(recwarn) == 1
     assert "cycle 4A" in str(recwarn[0].message)

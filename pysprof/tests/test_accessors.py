@@ -17,6 +17,6 @@ def test_sprof_accessor_preparation(mini_gdac):
     with pytest.warns(UserWarning, match="cycle 5A"):  # cycle 5 : core only
         sprofs = af.sprof()
 
-    assert set(sprofs.ls_profiles) == {(4, "A"), (4, "D"), (5, "A")}
-    assert sprofs.ls_profiles[(5, "A")]["b"] is None
-    assert isinstance(sprofs.ls_profiles[(4, "A")]["b"], xr.Dataset)
+    assert set(sprofs.cycle_datasets) == {(4, "A"), (4, "D"), (5, "A")}
+    assert sprofs.cycle_datasets[(5, "A")]["b"] is None
+    assert isinstance(sprofs.cycle_datasets[(4, "A")]["b"], xr.Dataset)

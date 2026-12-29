@@ -109,22 +109,22 @@ class SProfExtension(ArgoFloatExtension):
 
         # open the files and group them by cycle and direction
         # ex : {(23, "A"): {"core": ds, "b": ds}, (1, "A"): {"core": None, "b": ds}, ...}
-        profiles: dict[tuple[int, str], dict[str, xr.Dataset | None]] = {}
+        cycle_datasets: dict[tuple[int, str], dict[str, xr.Dataset | None]] = {}
         for key in filtered:
             cycle_number, direction, kind = parse_key(key)
 
             # first file seen for this cycle and direction : create its entry, no file yet
             group = (cycle_number, direction)
-            if group not in profiles:
-                profiles[group] = {"core": None, "b": None}
+            if group not in cycle_datasets:
+                cycle_datasets[group] = {"core": None, "b": None}
 
             # open the file and store its dataset (core or b)
-            profiles[group][kind] = af.open_profile(key)
+            cycle_datasets[group][kind] = af.open_profile(key)
 
         # warn for each cycle without B file of a BGC float (core only is used)
-        warn_missing_b_files(profiles)
+        warn_missing_b_files(cycle_datasets)
 
         # FROM HERE : files are SELECTED, OPENED and CHECKED. af is no longer used.
         # everything given to SProfBuilder is meant to be processed
         # build and process all cycles
-        return SProfBuilder.run(ds_meta, profiles)
+        return SProfBuilder.run(ds_meta, cycle_datasets)

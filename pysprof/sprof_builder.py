@@ -16,7 +16,7 @@ class SProfBuilder:
     ----------
     meta : xr.Dataset
         Meta dataset of the float
-    ls_profiles : dict
+    cycle_datasets : dict
         Profile datasets of the float, grouped by cycle and direction,
         ``{(cyc, direction): {"core": ds | None, "b": ds | None}}``,
         ex: ``{(1, "A"): {"core": None, "b": ds}, (23, "D"): {"core": ds, "b": ds}}``.
@@ -26,8 +26,8 @@ class SProfBuilder:
     ----------
     ds_meta : xr.Dataset
         Meta dataset of the float (input ``meta``).
-    ls_profiles : dict
-        Profile datasets of the float (input ``ls_profiles``).
+    cycle_datasets : dict
+        Profile datasets of the float (input ``cycle_datasets``).
     voff : None
         Vertical offset per parameter. TODO: computed by
         ``compute_offset_by_parameter``.
@@ -51,11 +51,11 @@ class SProfBuilder:
 
     def __init__(self, 
                  meta: xr.Dataset, 
-                 ls_profiles: dict
+                 cycle_datasets: dict
                  ):
         # store inputs
         self.ds_meta = meta
-        self.ls_profiles = ls_profiles
+        self.cycle_datasets = cycle_datasets
 
         # initialize attributes
         self.voff = None
@@ -85,9 +85,9 @@ class SProfBuilder:
             raise ValueError("meta file does not contain PARAMETER --> abort all float process")
 
     @classmethod
-    def run(cls, meta: xr.Dataset, ls_profiles: dict) -> "SProfBuilder":
+    def run(cls, meta: xr.Dataset, cycle_datasets: dict) -> "SProfBuilder":
         """Build the SProfBuilder and process all cycles."""
-        builder = cls(meta, ls_profiles)
+        builder = cls(meta, cycle_datasets)
         # TODO : builder._process()
         return builder
 

@@ -165,12 +165,12 @@ def check_requested_cycles(cyc: list[int] | None, filtered: dict) -> None:
             warnings.warn(message, stacklevel=2)
 
 
-def warn_missing_b_files(ls_profiles: dict) -> None:
+def warn_missing_b_files(cycle_datasets: dict) -> None:
     """Warn for each cycle without B file of a BGC float (core-only cycle).
 
     Parameters
     ----------
-    ls_profiles : dict
+    cycle_datasets : dict
         Profile datasets of the float,
         ``{(cyc, direction): {"core": ds | None, "b": ds | None}}``.
 
@@ -193,14 +193,14 @@ def warn_missing_b_files(ls_profiles: dict) -> None:
     # warn for core-only cycles, only if the float is a BGC float
     # BGC float : at least one cycle has a B file
     is_bgc_float = False
-    for files in ls_profiles.values():  
+    for files in cycle_datasets.values():  
         if files["b"] is not None:
             is_bgc_float = True
             break
 
     # for a BGC float, a cycle without B file is unexpected : warn
     if is_bgc_float:
-        for key, files in ls_profiles.items():
+        for key, files in cycle_datasets.items():
             cyc, direction = key  # ex : (23, "A")
             if files["b"] is None:
                 message = (f"cycle {cyc}{direction}: no corresponding bio file found, "
