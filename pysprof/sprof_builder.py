@@ -3,6 +3,7 @@
 
 import warnings
 
+import netCDF4
 import xarray as xr
 
 from pysprof.cycle import Cycle
@@ -36,11 +37,12 @@ class SProfBuilder:
     voff : dict[str, float] | None
         Vertical offset per parameter in millidbar. None until computed by
         ``compute_offset_by_parameter``.
-    monodata : dict[str, xr.Dataset] | None
-        Final synthetic dataset of each cycle, keys as argopy S files,
+    monodata : dict[str, netCDF4.Dataset] | None
+        Final synthetic dataset of each cycle.
+        Keys as argopy S files,
         ex: ``{"S1": ds, "S1D": ds, ..., "S23": ds}``. TODO: filled by the
         processing of the cycles.
-    multidata : None
+    multidata : netCDF4.Dataset | None
         Multi-cycle dataset. TODO: built by ``concat``.
 
     Raises
@@ -67,8 +69,8 @@ class SProfBuilder:
         self.voff: dict[str, float] | None = None
         # final synthetic dataset of each cycle, keys as argopy S files
         # ex : {"S1": ds, "S1D": ds, "S2": ds, ..., "S23": ds}
-        self.monodata: dict[str, xr.Dataset] | None = None
-        self.multidata = None
+        self.monodata: dict[str, netCDF4.Dataset] | None = None
+        self.multidata: netCDF4.Dataset | None = None
 
         # check that the inputs have what the builder needs
         self.check_meta()
@@ -94,7 +96,8 @@ class SProfBuilder:
     def run(cls, meta: xr.Dataset, cycle_datasets: dict) -> "SProfBuilder":
         """Build the SProfBuilder and process all cycles."""
         builder = cls(meta, cycle_datasets)
-        # TODO : builder._process()
+        # execute the process of all files
+        builder._process()
         return builder
 
     def compute_offset_by_parameter(self,) -> dict[str, float]:
@@ -134,3 +137,11 @@ class SProfBuilder:
             # store the result, key as argopy S files (ex : (23, "D") --> "S23D")
             self.monodata[internal_to_argopy_key(cycle_number, direction, "s")] = ds_cycle   
         
+    def concat(self) -> netCDF4.Dataset:
+        """Concatenate the datasets of ``monodata`` into ``multidata``. TODO."""
+        raise NotImplementedError("concat is not implemented yet")
+
+    @staticmethod
+    def export_to_netcdf(ds: netCDF4.Dataset, path: str) -> None:
+        """Write any netCDF4 dataset to a netCDF file at ``path``. TODO."""
+        raise NotImplementedError("export_to_netcdf is not implemented yet")

@@ -1,5 +1,6 @@
 # cycle.py : one cycle (core + B files) and the computation of its synthetic profile
 
+import netCDF4
 import numpy as np
 import xarray as xr
 from argopy.utils.casting import cast_Argo_variable_type
@@ -38,7 +39,7 @@ class Cycle:
         self.S: xr.Dataset | None = None
         self.presaxis: np.ndarray | None = None
         self.presmerge: np.ndarray | None = None
-        self.synth: xr.Dataset | None = None
+        self.synth: netCDF4.Dataset | None = None
 
     def check_cycle_inputs(self) -> None:
         """Check the core and B datasets of the cycle before any computation. TODO.
@@ -50,7 +51,7 @@ class Cycle:
         """
         raise NotImplementedError("check_cycle_inputs is not implemented yet")
 
-    def _process_cycle(self, ds_meta: xr.Dataset, voff: dict[str, float]) -> xr.Dataset:
+    def _process_cycle(self, ds_meta: xr.Dataset, voff: dict[str, float]) -> netCDF4.Dataset:
         """Compute the synthetic profile of the cycle.
 
         Casts and loads the datasets of the cycle, checks them, then calls the steps
@@ -65,8 +66,9 @@ class Cycle:
 
         Returns
         -------
-        xr.Dataset
+        netCDF4.Dataset
             Synthetic profile of the cycle, in Argo S format.
+            see :meth:`prepare_synth_dataset`.
 
         Raises
         ------
@@ -135,14 +137,15 @@ class Cycle:
         """Build the full pressure axis: presaxis + high resolution T, S levels. TODO."""
         raise NotImplementedError("build_presmerge is not implemented yet")
 
-    def prepare_synth_dataset(self) -> xr.Dataset:
-        """Prepare the empty synthetic dataset on the full pressure axis. TODO."""
+    def prepare_synth_dataset(self) -> netCDF4.Dataset:
+        """Create the empty synthetic netCDF4 dataset on the full pressure axis. TODO.
+        """
         raise NotImplementedError("prepare_synth_dataset is not implemented yet")
 
     def fill_synth(self, voff: dict[str, float]) -> None:
         """Fill the synthetic dataset (``self.synth``, in place). TODO."""
         raise NotImplementedError("fill_synth is not implemented yet")
 
-    def format_synth_to_argo(self) -> xr.Dataset:
+    def format_synth_to_argo(self) -> netCDF4.Dataset:
         """Complete the synthetic dataset in Argo S format (metadata of the raw files). TODO."""
         raise NotImplementedError("format_synth_to_argo is not implemented yet")
