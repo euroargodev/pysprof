@@ -1,13 +1,18 @@
 # sprof builders object definition 
 
 
+import json
 import warnings
+from fnmatch import fnmatchcase
+from importlib import resources
 
 import netCDF4
 import xarray as xr
+from argopy.utils.mappers import map_vars_to_dict
 
 from pysprof.cycle import Cycle
 from pysprof.file_selection import internal_to_argopy_key
+from pysprof.utils import convert_dbar_to_mil
 
 
 class SProfBuilder:
@@ -81,16 +86,49 @@ class SProfBuilder:
         Raises
         ------
         ValueError
-            If the meta has no ``PARAMETER`` field. The whole float is abandoned.
+            If the meta has no ``PARAMETER`` field, or if the launch configuration has
+            vertical offsets and the meta has no ``PARAMETER_SENSOR`` field.
+            The whole float is abandoned.
 
         Notes
         -----
-        Not checked here by MATLAB: ``PARAMETER`` is read without condition for each cycle,
-        so every cycle fails and no S-profile is produced
-        :matsprof:`mono:ARGO_simplified_profile:L2816`
+        Not checked here by MATLAB:
+
+        - ``PARAMETER`` is read without condition for each cycle,
+          so every cycle fails and no S-profile is produced
+          :matsprof:`mono:ARGO_simplified_profile:L2816`
+        - ``PARAMETER_SENSOR`` is read only if there are vertical offsets,
+          every cycle then fails :matsprof:`mono:ARGO_simplified_profile:L2572-L2576`
         """
-        if "PARAMETER" not in self.ds_meta:
+        meta = self.ds_meta
+
+        # PARAMETER : needed for every cycle
+        if "PARAMETER" not in meta:
             raise ValueError("meta file does not contain PARAMETER --> abort all float process")
+
+        # PARAMETER_SENSOR : needed only if the launch configuration has vertical offsets
+        if "LAUNCH_CONFIG_PARAMETER_NAME" in meta and "PARAMETER_SENSOR" not in meta:
+            # name of the vertical offsets, upper/lower case ignored
+            # ex : "verticalpressureoffset_dbar"
+            mapping_file = resources.files("pysprof") / "resources" / "vertical_offset_sensors.json"
+            vertical_offset_json = json.loads(mapping_file.read_text())
+            vertical_offset_key = vertical_offset_json["vertical_offset_key"].lower()
+
+            # names of the launch configuration
+            # ex : ["config_cycletime_hours", "config_optodeverticalpressureoffset_dbar", ...]
+            names = []
+            for name in meta["LAUNCH_CONFIG_PARAMETER_NAME"].values:
+                names.append(str(name).strip().lower())
+
+            # is there at least one vertical offset ?
+            has_offsets = False
+            for name in names:
+                if vertical_offset_key in name:
+                    has_offsets = True
+
+            if has_offsets:
+                message = "meta has vertical offsets but no PARAMETER_SENSOR --> abort all float process"
+                raise ValueError(message)
 
     @classmethod
     def run(cls, meta: xr.Dataset, cycle_datasets: dict) -> "SProfBuilder":
@@ -100,9 +138,119 @@ class SProfBuilder:
         builder._process()
         return builder
 
-    def compute_offset_by_parameter(self,) -> dict[str, float]:
-        """Vertical offset per parameter in millidbar. TODO."""
-        raise NotImplementedError("compute_offset_by_parameter is not implemented yet")
+    def compute_offset_by_parameter(self) -> dict[str, float]:
+        """Vertical pressure offset of each parameter of the meta in millidbar.
+
+        The offsets are read in the launch configuration of the meta
+        (``CONFIG_<sensor>VerticalPressureOffset_dbar``, ex: ``CONFIG_OptodeVerticalPressureOffset_dbar``),
+        then given to all the parameters measured by this sensor (``PARAMETER_SENSOR``).
+        A parameter without offset gets 0.
+
+        Returns
+        -------
+        dict[str, float]
+            Offset of each ``PARAMETER`` of the meta in millidbar (integer values),
+            ex: ``{"PRES": 0.0, "DOXY": -60.0, "NITRATE": 1500.0}``.
+
+        Raises
+        ------
+        ValueError
+            If offsets exist and a short sensor name is unknown, the whole float is lost.
+            MATLAB only warns, then crashes on every cycle (undefined ``sensorind``),
+            same result: here one explicit error instead
+            :matsprof:`mono:ARGO_simplified_profile:L2543-L2564`.
+
+        Warns
+        -----
+        UserWarning
+            If the meta has no ``LAUNCH_CONFIG_PARAMETER_NAME`` (no offset applied).
+
+        Notes
+        -----
+        MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L2495-L2650`.
+        MATLAB computes the offsets for each cycle but here only once in check_meta.
+        """
+        meta = self.ds_meta
+
+        # every parameter of the meta starts with no offset
+        # ex : {"PRES": 0.0, "TEMP": 0.0, "DOXY": 0.0, ...}
+        parameters = [str(p).strip() for p in meta["PARAMETER"].values]
+        voff = {param: 0.0 for param in parameters}
+
+        # pre-v3.1 meta files might not have the launch configuration
+        if "LAUNCH_CONFIG_PARAMETER_NAME" not in meta:
+            message = "meta has no LAUNCH_CONFIG_PARAMETER_NAME, no vertical sensor offsets corrected"
+            warnings.warn(message, stacklevel=2)
+            return voff
+
+        # load maping in vertical_offset_json
+        mapping_file = resources.files("pysprof") / "resources" / "vertical_offset_sensors.json"
+        vertical_offset_json = json.loads(mapping_file.read_text())
+        
+        # launch configuration : name (which contains the short sensor name) and value
+        # ex : {..., "CONFIG_OptodeVerticalPressureOffset_dbar": -0.06, ...}
+        launch_config = map_vars_to_dict(
+            meta, "LAUNCH_CONFIG_PARAMETER_NAME", "LAUNCH_CONFIG_PARAMETER_VALUE", duplicate=True
+        )
+
+        # short sensor names and the PARAMETER_SENSOR names of their parameters
+        # ex : {..., "optode": ["OPTODE_DOXY"], ...}
+        sensors_mapping = vertical_offset_json["sensors"]
+
+        # end of the name of the vertical offsets in the launch configuration (upper/lower case ignored)
+        # ex : "verticalpressureoffset_dbar"
+        vertical_offset_key = vertical_offset_json["vertical_offset_key"].lower()
+
+        # phase 1 : mixes launch_config and sensors_mapping : each offset is given to all the
+        # PARAMETER_SENSOR names of its sensor. 
+        #   launch_config   {"CONFIG_OptodeVerticalPressureOffset_dbar": -0.06, ...}
+        #   transform it by isolating sensor name :
+        #       {"Optode": -0.06, ...}
+        #   associate with : sensors_mapping {"optode": ["OPTODE_DOXY"], ...}
+        #   result {"OPTODE_DOXY": -60.0, ...}
+        offsets_by_parameter_sensor = {}
+        for param_name, voffset in launch_config.items():
+            # launch configuration parameters other than vertical offsets are not processed
+            if vertical_offset_key not in param_name.lower():
+                continue
+
+            # short sensor name and its number if any
+            # ex : "CONFIG_Optode_2VerticalPressureOffset_dbar" --> "optode_2" 
+            # --> "optode" (sensor_name) and "_2" (sensor_number)
+            sensor_full_name = param_name.lower().removeprefix("config_").removesuffix(vertical_offset_key)
+            sensor_name = sensor_full_name.rstrip("0123456789_") # remove any character in provided string
+            sensor_number = sensor_full_name.removeprefix(sensor_name) 
+
+            if sensor_name not in sensors_mapping:
+                message = f"unknown short sensor name in meta: {sensor_name} --> abort all float process"
+                raise ValueError(message)
+
+            # the offset is given to every PARAMETER_SENSOR name of the sensor (with its number if any)
+            # ex : "optode" --> "OPTODE_DOXY", "optode_2" --> "OPTODE_DOXY_2"
+            for mapping_candidate in sensors_mapping[sensor_name]:
+                offsets_by_parameter_sensor[mapping_candidate + sensor_number] = float(convert_dbar_to_mil(voffset))
+
+        # no vertical offset in the launch configuration : every parameter keeps 0
+        if not offsets_by_parameter_sensor:
+            return voff
+
+        # sensor of each parameter (PARAMETER_SENSOR is checked in check_meta)
+        # ex : {..., "TEMP_DOXY": "OPTODE_DOXY", "DOXY": "OPTODE_DOXY", ...}
+        parameter_sensors = map_vars_to_dict(meta, "PARAMETER", "PARAMETER_SENSOR", duplicate=True)
+
+        # phase 2 : vertical offset of each parameter in millidbar
+        # mixes parameter_sensors and offsets_by_parameter_sensor : each parameter takes the offset
+        # of its PARAMETER_SENSOR (exact match, secondary sensors excluded)
+        #   parameter_sensors           {"TEMP_DOXY": "OPTODE_DOXY", "DOXY": "OPTODE_DOXY", ...}
+        #   offsets_by_parameter_sensor {"OPTODE_DOXY": -60.0, ...}
+        #   voff                        {"TEMP_DOXY": -60.0, "DOXY": -60.0, ...}
+        for param, parameter_sensor in parameter_sensors.items():
+            for sensor, offset in offsets_by_parameter_sensor.items():
+                # ex : "RADIOMETER_DOWN_IRR380" matches "RADIOMETER_DOWN_IRR[0-9][0-9][0-9]"
+                if fnmatchcase(parameter_sensor, sensor):
+                    voff[param] = offset
+
+        return voff
     
     def _process(self) -> None:
         """Process the cycles through a loop and fill ``monodata``.

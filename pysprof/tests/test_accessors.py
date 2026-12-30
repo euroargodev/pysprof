@@ -3,7 +3,7 @@ from argopy import ArgoFloat
 
 
 def test_sprof_no_meta(mini_gdac):
-    """MATLAB parity: no meta file, the whole float is abandoned, see SProfExtension.__call__."""
+    """Direct rule from matsprof: no meta file, the whole float is abandoned, see SProfExtension.__call__."""
     (mini_gdac / "dac/coriolis/6901580/6901580_meta.nc").unlink()
     af = ArgoFloat(6901580, host=str(mini_gdac))
     with pytest.raises(FileNotFoundError, match="meta file not found"):
