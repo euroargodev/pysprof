@@ -111,7 +111,7 @@ def test_compute_offset_unknown_sensor(meta):
 
 
 def test_compute_offset_6901580(mini_gdac):
-    """Direct rule from matsprof: offsets of float 6901580.
+    """Test real offsets of float 6901580.
 
     Meta offsets: Eco 0.1, Ocr -0.08, Optode -0.06, Suna 1.5 dbar.
     """
