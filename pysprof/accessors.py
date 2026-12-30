@@ -1,5 +1,6 @@
 # accessor file register for argopy library
 
+import xarray as xr
 from argopy import ArgoFloat
 from argopy.stores.float.extensions import register_ArgoFloat_extension, ArgoFloatExtension
 from pysprof.sprof_builder import SProfBuilder
@@ -9,7 +10,6 @@ from pysprof.file_selection import (
     filter_profiles,
     warn_missing_b_files,
 )
-
 
 
 # register on ArgoFloat : af.sprof(cyc, descending)
@@ -37,7 +37,7 @@ class SProfExtension(ArgoFloatExtension):
         Steps: 
             check the meta file, 
             select the core and B profile files to process,
-            open them (argopy cast), 
+            open files lazy : cast done cycle by cycle in Cycle, 
             group them by cycle and direction, 
             build and process all cycles with :class:`~pysprof.sprof_builder.SProfBuilder`.
 
@@ -106,11 +106,11 @@ class SProfExtension(ArgoFloatExtension):
         available = af.ls_profiles()
         filtered = filter_profiles(available, cyc, descending)
 
-        # open the files, same keys as filtered
+        # open the files lazily, same keys as filtered
         # ex : {3: path, "B3": path} --> {3: ds, "B3": ds}
         datasets = {}
-        for key in filtered:
-            datasets[key] = af.open_profile(key)
+        for key, path in filtered.items():
+            datasets[key] = xr.open_dataset(path)
 
         # group the datasets by cycle and direction
         # ex : {(23, "A"): {"core": ds, "b": ds}, (1, "A"): {"core": None, "b": ds}, ...}

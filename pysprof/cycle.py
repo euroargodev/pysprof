@@ -2,6 +2,7 @@
 
 import numpy as np
 import xarray as xr
+from argopy.utils.casting import cast_Argo_variable_type
 
 
 class Cycle:
@@ -14,15 +15,9 @@ class Cycle:
     direction : str
         ascending ``"A"`` or descending ``"D"``.
     ds_core_raw : xr.Dataset | None
-        Core profile dataset, None if the cycle has no core file.
+        Core profile dataset, opened lazily, None if the cycle has no core file.
     ds_bgc_raw : xr.Dataset | None
-        B profile dataset, None if the cycle has no B file.
-
-    Raises
-    ------
-    ValueError
-        If the inputs of the cycle are not coherent (see :meth:`check_cycle_inputs`).
-        The cycle is lost.
+        B profile dataset, opened lazily, None if the cycle has no B file.
     """
 
     def __init__(
@@ -45,9 +40,6 @@ class Cycle:
         self.presmerge: np.ndarray | None = None
         self.synth: xr.Dataset | None = None
 
-        # check that the inputs have what the cycle needs
-        self.check_cycle_inputs()
-
     def check_cycle_inputs(self) -> None:
         """Check the core and B datasets of the cycle before any computation. TODO.
 
@@ -61,7 +53,8 @@ class Cycle:
     def _process_cycle(self, ds_meta: xr.Dataset, voff: dict[str, float]) -> xr.Dataset:
         """Compute the synthetic profile of the cycle.
 
-        Calls the steps of the computation in order. Each result is stored in ``self``.
+        Casts and loads the datasets of the cycle, checks them, then calls the steps
+        of the computation in order. Each result is stored in ``self``.
 
         Parameters
         ----------
@@ -78,12 +71,22 @@ class Cycle:
         Raises
         ------
         ValueError
-            If a step fails. The cycle is lost.
+            If the inputs are not coherent (see :meth:`check_cycle_inputs`) or if a
+            step fails. The cycle is lost.
 
         Notes
         -----
         MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L1964-L3405`
         """
+
+        # cast (argopy types) and load the datasets of this cycle only (opened lazily by af.sprof)
+        if self.ds_core_raw is not None:
+            self.ds_core_raw = cast_Argo_variable_type(self.ds_core_raw).load()
+        if self.ds_bgc_raw is not None:
+            self.ds_bgc_raw = cast_Argo_variable_type(self.ds_bgc_raw).load()
+
+        # check that the inputs have what the cycle needs
+        self.check_cycle_inputs()
 
         # identify the BGC params of each N_PROF
         self.bgcparams = self.id_param_to_work_on()
