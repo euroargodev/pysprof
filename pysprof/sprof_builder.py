@@ -1,7 +1,12 @@
 # sprof builders object definition 
 
 
+import warnings
+
 import xarray as xr
+
+from pysprof.cycle import Cycle
+from pysprof.file_selection import internal_to_argopy_key
 
 
 class SProfBuilder:
@@ -28,8 +33,8 @@ class SProfBuilder:
         Meta dataset of the float (input ``meta``).
     cycle_datasets : dict
         Profile datasets of the float (input ``cycle_datasets``).
-    voff : None
-        Vertical offset per parameter. TODO: computed by
+    voff : dict[str, float] | None
+        Vertical offset per parameter in millidbar. None until computed by
         ``compute_offset_by_parameter``.
     monodata : dict[str, xr.Dataset] | None
         Final synthetic dataset of each cycle, keys as argopy S files,
@@ -58,7 +63,8 @@ class SProfBuilder:
         self.cycle_datasets = cycle_datasets
 
         # initialize attributes
-        self.voff = None
+        # vertical offset per parameter : None until _process computes it
+        self.voff: dict[str, float] | None = None
         # final synthetic dataset of each cycle, keys as argopy S files
         # ex : {"S1": ds, "S1D": ds, "S2": ds, ..., "S23": ds}
         self.monodata: dict[str, xr.Dataset] | None = None
@@ -91,9 +97,40 @@ class SProfBuilder:
         # TODO : builder._process()
         return builder
 
-    def compute_offset_by_parameter(self,)-> None:
-        """ 
-        TODO
+    def compute_offset_by_parameter(self,) -> dict[str, float]:
+        """Vertical offset per parameter in millidbar. TODO."""
+        raise NotImplementedError("compute_offset_by_parameter is not implemented yet")
+    
+    def _process(self) -> None:
+        """Process the cycles through a loop and fill ``monodata``.
+
+        If a cycle fails, it is lost with a warning and the other cycles are processed. 
+        No ``Cycle`` object is kept, only its result, store in monodata.
+
+        Notes
+        -----
+        MATLAB equivalent: loop over the cycles :matsprof:`mono:process_one_float:L276-L317`,
+        error of one cycle caught :matsprof:`mono:process_prof_data:L1040-L1046`
         """
-        pass
+        # vertical offset per parameter, same for all cycles
+        # local variable : sure to be a dict when given to the cycles
+        voff = self.compute_offset_by_parameter()
+        self.voff = voff
+
+        # Loop over each cycle
+        self.monodata = {}
+        for (cycle_number, direction), ds in self.cycle_datasets.items():
+            try:
+                # build the cycle 
+                cycle = Cycle(cycle_number, direction, ds["core"], ds["b"])
+                # compute synthetic profile
+                ds_cycle = cycle._process_cycle(self.ds_meta, voff)
+            except ValueError as err:
+                # cycle lost, the other cycles are processed 
+                message = f"cycle {cycle_number}{direction}: {err}, not processed"
+                warnings.warn(message, stacklevel=2)
+                continue
+
+            # store the result, key as argopy S files (ex : (23, "D") --> "S23D")
+            self.monodata[internal_to_argopy_key(cycle_number, direction, "s")] = ds_cycle   
         
