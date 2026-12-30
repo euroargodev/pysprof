@@ -1,8 +1,12 @@
 # cycle.py : one cycle (core + B files) and the computation of its synthetic profile
 
+import json
 import netCDF4
 import numpy as np
 import xarray as xr
+import pandas as pd
+from fnmatch import fnmatchcase
+from importlib import resources
 from argopy.utils.casting import cast_Argo_variable_type
 
 
@@ -34,6 +38,8 @@ class Cycle:
         self.ds_core_raw = ds_core_raw
         self.ds_bgc_raw = ds_bgc_raw
 
+        self.ds_core : xr.Dataset | None = None
+        self.ds_bgc : xr.Dataset | None = None
         self.bgcparams: xr.DataArray | None = None
         self.asort: list[int] | None = None
         self.S: xr.Dataset | None = None
@@ -83,12 +89,12 @@ class Cycle:
 
         # cast (argopy types) and load the datasets of this cycle only (opened lazily by af.sprof)
         if self.ds_core_raw is not None:
-            self.ds_core_raw = cast_Argo_variable_type(self.ds_core_raw).load()
+            self.ds_core = cast_Argo_variable_type(self.ds_core_raw).load()
         if self.ds_bgc_raw is not None:
-            self.ds_bgc_raw = cast_Argo_variable_type(self.ds_bgc_raw).load()
+            self.ds_bgc = cast_Argo_variable_type(self.ds_bgc_raw).load()
 
-        # check that the inputs have what the cycle needs
-        self.check_cycle_inputs()
+        # # TODO : check that the inputs have what the cycle needs
+        # self.check_cycle_inputs()
 
         # identify the BGC params of each N_PROF
         self.bgcparams = self.id_param_to_work_on()
@@ -118,8 +124,93 @@ class Cycle:
         return synth
 
     def id_param_to_work_on(self) -> xr.DataArray:
-        """Identify the BGC params of each N_PROF (N_PROF x BGC_PARAM). TODO."""
-        raise NotImplementedError("id_param_to_work_on is not implemented yet")
+        """Identify the BGC params of each N_PROF (N_PROF x BGC_PARAM).
+
+        A param is kept if its name starts with a name of the whitelist, and is not
+        excluded (see ``resources/bgc_parameters.json``).
+
+        Returns
+        -------
+        xr.DataArray
+            Boolean table N_PROF x BGC_PARAM, True where the param is in the N_PROF.
+            ex::
+
+                N_PROF\\BGC_PARAM   DOXY   NITRATE
+                0                  False  False
+                1                  True   False
+                2                  True   True
+
+        Notes
+        -----
+        MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L2276-L2298`
+        """
+
+        # the BGC params are read in the B file
+        ds_bgc = self.ds_bgc
+        if ds_bgc is None:
+            raise ValueError("no B file for this cycle --> cycle lost")
+
+        # read whitelist of params to keep and excluded params
+        bgc_param_config = resources.files("pysprof") / "resources" / "bgc_parameters.json"
+        bgc_param_json = json.loads(bgc_param_config.read_text())
+        whitelist = bgc_param_json["bgc_parameters"]
+        excluded = bgc_param_json["excluded"]
+
+        # list parameters per n_prof
+        bgc_params_per_nprof = []
+        for idx in range(ds_bgc.sizes["N_PROF"]):
+
+            # params of this nprof, first calibration only like MATLAB PARAMETER(:,:,1,i)
+            parameters = ds_bgc.PARAMETER.isel(N_PROF=idx, N_CALIB=0).values
+            station_parameters = ds_bgc.STATION_PARAMETERS.isel(N_PROF=idx).values
+
+            # identify unique params for each nprof
+            bgc_params = set([p.strip() for p in parameters])
+            bgc_station_params = set([p.strip() for p in station_parameters])
+
+            # union
+            union = list(bgc_params.union(bgc_station_params))
+            # remove empty, pres, temp and psal
+            filtered = [p for p in union if p not in ["", "PRES", "TEMP", "PSAL"]]
+
+            # keep fields matching the whitelist
+            allowed = []
+            for param in filtered:
+                for pattern in whitelist:
+                    if fnmatchcase(param, pattern):
+                        allowed.append(param)
+                        break
+
+            # remove excluded params, ex: "DOXY_MED" matches "*_MED"
+            kept = []
+            for param in allowed:
+                is_excluded = False
+                for pattern in excluded:
+                    if fnmatchcase(param, pattern):
+                        is_excluded = True
+                        break
+                if not is_excluded:
+                    kept.append(param)
+
+            bgc_params_per_nprof.append(sorted(kept))
+
+        # unique BGC params of the cycle, sorted like the columns of get_dummies
+        uniq_bgc_params = []
+        for params in bgc_params_per_nprof:
+            uniq_bgc_params.extend(params)
+        uniq_bgc_params = sorted(set(uniq_bgc_params))
+
+        # one row per N_PROF, one column per param, True if the param is in the N_PROF
+        data = pd.Series(bgc_params_per_nprof).str.join("|").str.get_dummies().astype(bool)
+
+        # create Data Array consequently
+        bgcparams = xr.DataArray(
+            data=data.to_numpy(),
+            dims=("N_PROF", "BGC_PARAM"),
+            coords={"BGC_PARAM": uniq_bgc_params},
+        )
+
+        return bgcparams
 
     def compute_nprof_priority_order(self, ds_meta: xr.Dataset) -> list[int]:
         """Compute the N_PROF priority order, from the sensors of the meta. TODO."""

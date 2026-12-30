@@ -228,7 +228,8 @@ class SProfBuilder:
             # the offset is given to every PARAMETER_SENSOR name of the sensor (with its number if any)
             # ex : "optode" --> "OPTODE_DOXY", "optode_2" --> "OPTODE_DOXY_2"
             for mapping_candidate in sensors_mapping[sensor_name]:
-                offsets_by_parameter_sensor[mapping_candidate + sensor_number] = float(convert_dbar_to_mil(voffset))
+                offset = float(convert_dbar_to_mil(voffset))
+                offsets_by_parameter_sensor[mapping_candidate + sensor_number] = offset
 
         # no vertical offset in the launch configuration : every parameter keeps 0
         if not offsets_by_parameter_sensor:
