@@ -394,8 +394,6 @@ class Cycle:
         # ex : asort [0, 4, 1, 2, 3, 5] --> N_PROF 4 of the file becomes N_PROF 1 of ds_work
         ds_work = ds_work.isel(N_PROF=self.asort)
 
-        print(ds_work)
-        exit()
         return ds_work
 
     def build_presaxis(self, voff: dict[str, float]) -> np.ndarray:
