@@ -1,0 +1,16 @@
+{
+    "description": "Name of the vertical offsets in the meta launch configuration (CONFIG_<sensor><vertical_offset_key>, upper/lower case ignored), short sensor names (lower case) and the PARAMETER_SENSOR names of their parameters. [0-9][0-9][0-9] = any 3 digits (fnmatch pattern).",
+    "source": "matsprof create_mono_cycle_synthetic_profile.m, ARGO_simplified_profile L2507-2517 (sensors, param_sensors) and L2519 (cnames)",
+    "vertical_offset_key": "VerticalPressureOffset_dbar",
+    "sensors": {
+        "ctd": ["CTD_PRES", "CTD_TEMP", "CTD_CNDC", "CTD_PSAL"],
+        "optode": ["OPTODE_DOXY"],
+        "ocr": ["RADIOMETER_DOWN_IRR[0-9][0-9][0-9]", "RADIOMETER_PAR"],
+        "eco": ["FLUOROMETER_CHLA", "FLUOROMETER_CDOM", "BACKSCATTERINGMETER_BBP[0-9][0-9][0-9]"],
+        "mcoms": ["FLUOROMETER_CHLA", "FLUOROMETER_CDOM", "BACKSCATTERINGMETER_BBP[0-9][0-9][0-9]"],
+        "flntu": ["FLUOROMETER_CHLA", "BACKSCATTERINGMETER_TURBIDITY"],
+        "crover": ["TRANSMISSOMETER_CP[0-9][0-9][0-9]"],
+        "suna": ["SPECTROPHOTOMETER_NITRATE", "SPECTROPHOTOMETER_BISULFIDE"],
+        "isus": ["SPECTROPHOTOMETER_NITRATE"]
+    }
+}

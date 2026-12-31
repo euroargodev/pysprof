@@ -13,3 +13,6 @@ API reference
 
 .. automodule:: pysprof.file_selection
    :members:
+
+.. automodule:: pysprof.utils
+   :members:

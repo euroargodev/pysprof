@@ -95,7 +95,7 @@ def available():
 
 
 def test_filter_profiles_ignores_s_and_aux(available):
-    """MATLAB parity: S and aux files are ignored, see filter_profiles."""
+    """Direct rule from matsprof: S and aux files are ignored, see filter_profiles."""
     filtered = filter_profiles(available, cyc=None, descending=True)
     assert "S3" not in filtered
     assert "11aux" not in filtered
@@ -137,7 +137,7 @@ def test_filter_profiles_nothing_to_process(available):
 
 
 def test_warn_missing_b_files_core_float(recwarn):
-    """MATLAB parity: no warning for a core float (no B file at all), see warn_missing_b_files."""
+    """Direct rule from matsprof: no warning for a core float (no B file at all), see warn_missing_b_files."""
     cycle_datasets = {
         (3, "A"): {"core": "ds", "b": None},
         (4, "A"): {"core": "ds", "b": None},
@@ -147,7 +147,7 @@ def test_warn_missing_b_files_core_float(recwarn):
 
 
 def test_warn_missing_b_files_bgc_float(recwarn):
-    """MATLAB parity: warning only for the core-only cycle of a BGC float,
+    """Direct rule from matsprof: warning only for the core-only cycle of a BGC float,
     see warn_missing_b_files."""
     cycle_datasets = {
         (3, "A"): {"core": "ds", "b": "ds"},

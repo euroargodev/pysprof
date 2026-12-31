@@ -1,0 +1,26 @@
+{
+    "description": "BGC parameters kept in the S-profile",
+    "source": "matsprof create_mono_cycle_synthetic_profile.m, ARGO_simplified_profile L2041 (fieldsuffixvarname), L2282-2290 (prefix match) and L2292-2298 (exclusions)",
+    "bgc_parameters": [
+        "PRES*",
+        "BBP[0-9]*",
+        "BISULFIDE*",
+        "CDOM*",
+        "CHLA*",
+        "CP[0-9]*",
+        "DOWN_IRRADIANCE[0-9]*",
+        "DOWNWELLING_PAR*",
+        "DOXY*",
+        "NITRATE*",
+        "PH_IN_SITU_TOTAL*",
+        "TURBIDITY*",
+        "UP_RADIANCE[0-9]*"
+    ],
+    "excluded": [
+        "TEMP_CNDC",
+        "MTIME",
+        "NB_SAMPLE_*",
+        "*_MED",
+        "*_STD"
+    ]
+}
