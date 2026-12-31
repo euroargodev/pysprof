@@ -4,7 +4,6 @@ import json
 import netCDF4
 import numpy as np
 import xarray as xr
-import pandas as pd
 from fnmatch import fnmatchcase
 from importlib import resources
 from argopy.utils.casting import cast_Argo_variable_type
@@ -194,18 +193,21 @@ class Cycle:
 
             bgc_params_per_nprof.append(sorted(kept))
 
-        # unique BGC params of the cycle, sorted like the columns of get_dummies
+        # unique BGC params of the cycle, sorted
         uniq_bgc_params = []
         for params in bgc_params_per_nprof:
             uniq_bgc_params.extend(params)
         uniq_bgc_params = sorted(set(uniq_bgc_params))
 
         # one row per N_PROF, one column per param, True if the param is in the N_PROF
-        data = pd.Series(bgc_params_per_nprof).str.join("|").str.get_dummies().astype(bool)
+        data = np.zeros((len(bgc_params_per_nprof), len(uniq_bgc_params)), dtype=bool)
+        for row, params in enumerate(bgc_params_per_nprof):
+            for col, param in enumerate(uniq_bgc_params):
+                data[row, col] = param in params
 
         # create Data Array consequently
         bgcparams = xr.DataArray(
-            data=data.to_numpy(),
+            data=data,
             dims=("N_PROF", "BGC_PARAM"),
             coords={"BGC_PARAM": uniq_bgc_params},
         )

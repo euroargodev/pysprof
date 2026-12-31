@@ -109,7 +109,7 @@ def test_id_param_to_work_on_station_parameters(cycle):
 
 
 def test_id_param_to_work_on_first_calibration(cycle):
-    """Direct rule from matsprof: only the first calibration of PARAMETER is read."""
+    """Direct rule from matsprof: only the first calibration of PARAMETER is read. Not seen IRL for now"""
     cycle.ds_bgc = xr.Dataset(
         {
             "PARAMETER": (
