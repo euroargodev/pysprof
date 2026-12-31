@@ -10,6 +10,8 @@ from importlib import resources
 from argopy.utils.casting import cast_Argo_variable_type
 from argopy.utils.mappers import map_vars_to_dict
 
+from pysprof.utils import convert_dbar_to_mil, mask_valid_pres_qc
+
 
 class Cycle:
     """Object for one cycle of a float. It contains its core and B datasets, and its synthetic profile. TODO.
@@ -39,14 +41,12 @@ class Cycle:
         self.ds_core_raw = ds_core_raw
         self.ds_bgc_raw = ds_bgc_raw
 
-        self.ds_core : xr.Dataset | None = None
-        self.ds_bgc : xr.Dataset | None = None
-        self.bgcparams: xr.DataArray | None = None
-        self.asort: list[int] | None = None
-        self.S: xr.Dataset | None = None
-        self.presaxis: np.ndarray | None = None
-        self.presmerge: np.ndarray | None = None
-        self.synth: netCDF4.Dataset | None = None
+        self.bgcparams: xr.DataArray
+        self.asort: list[int]
+        self.ds_work: xr.Dataset
+        self.presaxis: np.ndarray
+        self.presmerge: np.ndarray
+        self.synth: netCDF4.Dataset
 
     def check_cycle_inputs(self) -> None:
         """Check the core and B datasets of the cycle before any computation. TODO.
@@ -60,12 +60,13 @@ class Cycle:
 
     def _dataset_with_params(self) -> xr.Dataset:
         """Dataset where PARAMETER and STATION_PARAMETERS are read: B file, or core
-        file for a core-only cycle.
+        file for a core-only cycle. Only these 2 variables are cast and loaded.
 
         Returns
         -------
         xr.Dataset
-            ``self.ds_bgc`` if the cycle has a B file, else ``self.ds_core``.
+            PARAMETER and STATION_PARAMETERS of ``self.ds_bgc_raw`` if the cycle has a
+            B file, else of ``self.ds_core_raw``.
 
         Raises
         ------
@@ -81,17 +82,22 @@ class Cycle:
         MATLAB equivalent (S is the B file, or the core file if no B file):
         :matsprof:`mono:ARGO_simplified_profile:L2082-L2140`
         """
-        if self.ds_bgc is not None:
-            return self.ds_bgc
-        if self.ds_core is not None:
-            return self.ds_core
+        names = ["PARAMETER", "STATION_PARAMETERS"]
+        ds_params: xr.Dataset
+        if self.ds_bgc_raw is not None:
+            ds_params = cast_Argo_variable_type(self.ds_bgc_raw[names]).load()
+            return ds_params
+        if self.ds_core_raw is not None:
+            ds_params = cast_Argo_variable_type(self.ds_core_raw[names]).load()
+            return ds_params
         raise ValueError("no core and no B file for this cycle --> cycle lost")
 
     def _process_cycle(self, ds_meta: xr.Dataset, voff: dict[str, float]) -> netCDF4.Dataset:
         """Compute the synthetic profile of the cycle.
 
-        Casts and loads the datasets of the cycle, checks them, then calls the steps
-        of the computation in order. Each result is stored in ``self``.
+        Checks the datasets of the cycle, then calls the steps of the computation in
+        order. Each step casts and loads only the variables it reads from the raw
+        datasets (opened lazily). Each result is stored in ``self``.
 
         Parameters
         ----------
@@ -117,12 +123,6 @@ class Cycle:
         MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L1964-L3405`
         """
 
-        # cast (argopy types) and load the datasets of this cycle only (opened lazily by af.sprof)
-        if self.ds_core_raw is not None:
-            self.ds_core = cast_Argo_variable_type(self.ds_core_raw).load()
-        if self.ds_bgc_raw is not None:
-            self.ds_bgc = cast_Argo_variable_type(self.ds_bgc_raw).load()
-
         # # TODO : check that the inputs have what the cycle needs
         # self.check_cycle_inputs()
 
@@ -133,7 +133,7 @@ class Cycle:
         self.asort = self.compute_nprof_priority_order(ds_meta)
 
         # merge the core and B datasets
-        self.S = self.build_S_dataset()
+        self.ds_work = self.build_ds_work()
 
         # build the BGC pressure axis
         self.presaxis = self.build_presaxis(voff)
@@ -323,9 +323,80 @@ class Cycle:
 
         return asort
 
-    def build_S_dataset(self) -> xr.Dataset:
-        """Merge the core and B datasets in one dataset S. TODO."""
-        raise NotImplementedError("build_S_dataset is not implemented yet")
+    def build_ds_work(self) -> xr.Dataset:
+        """Merge the core and B datasets in one working dataset ds_work (MATLAB S). TODO."""
+        # BGC params of the cycle, ex : ["BBP700", "CDOM", "CHLA", ...]
+        bgc_params = list(self.bgcparams.BGC_PARAM.values)
+        suffixes = ["", "_QC", "_ADJUSTED", "_ADJUSTED_QC", "_ADJUSTED_ERROR"]
+
+        # copy parameters in ds_work, by case :matsprof:`mono:ARGO_simplified_profile:L2084-L2138`
+        # ex : {"PRES": B PRES, "DOXY": B DOXY, ..., "PRES_QC": core PRES_QC, "TEMP": core TEMP, ...}
+        variables = {}
+
+        # B file : PRES and BGC params with their suffixes
+        if self.ds_bgc_raw is not None:
+            b_names = ["PRES"]
+            for param in bgc_params:
+                for suffix in suffixes:
+                    name = param + suffix
+                    if name in self.ds_bgc_raw:
+                        b_names.append(name)
+
+            # cast (argopy types) and load only these variables
+            ds_bgc = cast_Argo_variable_type(self.ds_bgc_raw[b_names]).load()
+            for name in b_names:
+                variables[name] = ds_bgc[name]
+
+        # core file : PRES, TEMP, PSAL with their suffixes, only if not already copied from B
+        if self.ds_core_raw is not None:
+            core_names = []
+            for param in ["PRES", "TEMP", "PSAL"]:
+                for suffix in suffixes:
+                    name = param + suffix
+                    if name in self.ds_core_raw and name not in variables:
+                        core_names.append(name)
+
+            # cast (argopy types) and load only these variables
+            ds_core = cast_Argo_variable_type(self.ds_core_raw[core_names]).load()
+            for name in core_names:
+                variables[name] = ds_core[name]
+
+        # B-only cycle : no PRES_QC, all bad because no info
+        else:
+            message = (
+                f"cycle {self.cycle_number}{self.direction}: no corresponding core file found, "
+                "create empty s-profile"
+            )
+            warnings.warn(message)
+            variables["PRES_QC"] = xr.full_like(variables["PRES"], 4, dtype=int)
+
+        ds_work = xr.Dataset(variables)
+
+        # PRES in millidbar
+        pres = ds_work["PRES"].fillna(0).astype(np.float64)
+        ds_work["PRES"] = pres.copy(data=convert_dbar_to_mil(pres.values))
+
+        # PRES to NaN where PRES_QC is not in 0-3 :matsprof:`mono:ARGO_simplified_profile:L2413-L2417`
+        # ex : PRES_QC [1, 4, 3] --> PRES [5300.0, NaN, 10000.0]
+        pres_qc_ok = mask_valid_pres_qc(ds_work["PRES_QC"])
+        ds_work["PRES"] = ds_work["PRES"].where(pres_qc_ok)
+
+        # PRES values are now in millidbar: change unit to avoir to forget in the future or in copy
+        ds_work["PRES"].attrs["units"] = "millidecibar"
+
+        # add the BGC params of each N_PROF (N_PROF x BGC_PARAM), reordered with ds_work below
+        ds_work["BGC_PARAMS"] = self.bgcparams
+
+        # keep the N_PROF index of the file as coordinate, ex : [0, 1, 2, 3, 4, 5]
+        ds_work = ds_work.assign_coords(N_PROF=np.arange(ds_work.sizes["N_PROF"]))
+
+        # reorder all N_PROF following the priority order :matsprof:`mono:ARGO_simplified_profile:L2826`
+        # ex : asort [0, 4, 1, 2, 3, 5] --> N_PROF 4 of the file becomes N_PROF 1 of ds_work
+        ds_work = ds_work.isel(N_PROF=self.asort)
+
+        print(ds_work)
+        exit()
+        return ds_work
 
     def build_presaxis(self, voff: dict[str, float]) -> np.ndarray:
         """Build the synthetic pressure axis of the BGC params in millidbar. TODO."""

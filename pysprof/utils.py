@@ -1,6 +1,7 @@
 # utils.py : small helpers shared by SProfBuilder and Cycle
 
 import numpy as np
+import xarray as xr
 
 
 def convert_dbar_to_mil(pres: float | np.ndarray) -> float | np.ndarray:
@@ -44,3 +45,45 @@ def convert_mil_to_dbar(pres: float | np.ndarray) -> float | np.ndarray:
     MATLAB equivalent: ``double(pres)/1e3``, ex: :matsprof:`mono:ARGO_simplified_profile:L3392-L3395`
     """
     return pres / 1e3
+
+
+def mask_valid_pres_qc(qc: xr.DataArray) -> xr.DataArray:
+    """Mask of the usable pressures: True where PRES_QC is in 0-3.
+
+    Parameters
+    ----------
+    qc : xr.DataArray
+        PRES_QC as integers, ex: ``[1, 4, 3]``.
+
+    Returns
+    -------
+    xr.DataArray
+        True where the pressure is usable, ex: ``[True, False, True]``.
+
+    Notes
+    -----
+    MATLAB equivalent: ``ismember(S.PRES_QC.value,[0 1 2 3])``,
+    ex: :matsprof:`mono:ARGO_simplified_profile:L2415`
+    """
+    return qc.isin([0, 1, 2, 3])
+
+
+def mask_valid_param_qc(qc: xr.DataArray) -> xr.DataArray:
+    """Mask of the acceptable values of a param (raw or adjusted): True where its QC is in 0-5.
+
+    Parameters
+    ----------
+    qc : xr.DataArray
+        QC of a param as integers, ex: ``[1, 8, 5]``.
+
+    Returns
+    -------
+    xr.DataArray
+        True where the value is acceptable, ex: ``[True, False, True]``.
+
+    Notes
+    -----
+    MATLAB equivalent: ``ismember(yqc,[0 1 2 3 4 5])``,
+    ex: :matsprof:`mono:ARGO_simplified_profile:L3049`
+    """
+    return qc.isin([0, 1, 2, 3, 4, 5])
