@@ -87,7 +87,8 @@ class SProfBuilder:
         ------
         ValueError
             If the meta has no ``PARAMETER`` field, or if the launch configuration has
-            vertical offsets and the meta has no ``PARAMETER_SENSOR`` field.
+            vertical offsets and the meta has no ``PARAMETER_SENSOR`` field, or if the
+            meta has neither ``PARAMETER_SENSOR`` nor ``FORMAT_VERSION``.
             The whole float is abandoned.
 
         Notes
@@ -99,6 +100,8 @@ class SProfBuilder:
           :matsprof:`mono:ARGO_simplified_profile:L2816`
         - ``PARAMETER_SENSOR`` is read only if there are vertical offsets,
           every cycle then fails :matsprof:`mono:ARGO_simplified_profile:L2572-L2576`
+        - ``FORMAT_VERSION`` is read for the warning when there is no ``PARAMETER_SENSOR``,
+          if no FORMAT_VERSION every cycle fails :matsprof:`mono:ARGO_simplified_profile:L2827-L2834`
         """
         meta = self.ds_meta
 
@@ -129,6 +132,11 @@ class SProfBuilder:
             if has_offsets:
                 message = "meta has vertical offsets but no PARAMETER_SENSOR --> abort all float process"
                 raise ValueError(message)
+
+        # FORMAT_VERSION : needed if no PARAMETER_SENSOR (warning of the N_PROF priority order)
+        if "PARAMETER_SENSOR" not in meta and "FORMAT_VERSION" not in meta:
+            message = "meta has no PARAMETER_SENSOR and no FORMAT_VERSION --> abort all float process"
+            raise ValueError(message)
 
     @classmethod
     def run(cls, meta: xr.Dataset, cycle_datasets: dict) -> "SProfBuilder":

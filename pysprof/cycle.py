@@ -1,12 +1,14 @@
 # cycle.py : one cycle (core + B files) and the computation of its synthetic profile
 
 import json
+import warnings
 import netCDF4
 import numpy as np
 import xarray as xr
 from fnmatch import fnmatchcase
 from importlib import resources
 from argopy.utils.casting import cast_Argo_variable_type
+from argopy.utils.mappers import map_vars_to_dict
 
 
 class Cycle:
@@ -55,6 +57,35 @@ class Cycle:
             If the inputs are not coherent, the cycle is lost.
         """
         raise NotImplementedError("check_cycle_inputs is not implemented yet")
+
+    def _dataset_with_params(self) -> xr.Dataset:
+        """Dataset where PARAMETER and STATION_PARAMETERS are read: B file, or core
+        file for a core-only cycle.
+
+        Returns
+        -------
+        xr.Dataset
+            ``self.ds_bgc`` if the cycle has a B file, else ``self.ds_core``.
+
+        Raises
+        ------
+        ValueError
+            If the cycle has no core and no B file. Never happens in the chain: this
+            raise is only there for mypy (the return type is never None).
+            Message for the future developers: this case is already handled earlier in
+            :func:`pysprof.file_selection.build_cycle_datasets`, which creates a cycle
+            only when at least one of its files is found.
+
+        Notes
+        -----
+        MATLAB equivalent (S is the B file, or the core file if no B file):
+        :matsprof:`mono:ARGO_simplified_profile:L2082-L2140`
+        """
+        if self.ds_bgc is not None:
+            return self.ds_bgc
+        if self.ds_core is not None:
+            return self.ds_core
+        raise ValueError("no core and no B file for this cycle --> cycle lost")
 
     def _process_cycle(self, ds_meta: xr.Dataset, voff: dict[str, float]) -> netCDF4.Dataset:
         """Compute the synthetic profile of the cycle.
@@ -126,7 +157,8 @@ class Cycle:
         """Identify the BGC params of each N_PROF (N_PROF x BGC_PARAM).
 
         A param is kept if its name starts with a name of the whitelist, and is not
-        excluded (see ``resources/bgc_parameters.json``).
+        excluded (see ``resources/bgc_parameters.json``). The params are read in the
+        B file, or in the core file for a core-only cycle.
 
         Returns
         -------
@@ -139,15 +171,15 @@ class Cycle:
                 1                  True   False
                 2                  True   True
 
+            No BGC_PARAM column for a core-only cycle.
+
         Notes
         -----
         MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L2276-L2298`
         """
 
-        # the BGC params are read in the B file
-        ds_bgc = self.ds_bgc
-        if ds_bgc is None:
-            raise ValueError("no B file for this cycle --> cycle lost")
+        # get PARAMETER/STATION_PARAMETERS from B or C (core-only cycle)
+        ds_used = self._dataset_with_params()
 
         # read whitelist of params to keep and excluded params
         bgc_param_config = resources.files("pysprof") / "resources" / "bgc_parameters.json"
@@ -157,11 +189,11 @@ class Cycle:
 
         # list parameters per n_prof
         bgc_params_per_nprof = []
-        for idx in range(ds_bgc.sizes["N_PROF"]):
+        for idx in range(ds_used.sizes["N_PROF"]):
 
             # params of this nprof, first calibration only like MATLAB PARAMETER(:,:,1,i)
-            parameters = ds_bgc.PARAMETER.isel(N_PROF=idx, N_CALIB=0).values
-            station_parameters = ds_bgc.STATION_PARAMETERS.isel(N_PROF=idx).values
+            parameters = ds_used.PARAMETER.isel(N_PROF=idx, N_CALIB=0).values
+            station_parameters = ds_used.STATION_PARAMETERS.isel(N_PROF=idx).values
 
             # identify unique params for each nprof
             bgc_params = set([p.strip() for p in parameters])
@@ -215,8 +247,81 @@ class Cycle:
         return bgcparams
 
     def compute_nprof_priority_order(self, ds_meta: xr.Dataset) -> list[int]:
-        """Compute the N_PROF priority order, from the sensors of the meta. TODO."""
-        raise NotImplementedError("compute_nprof_priority_order is not implemented yet")
+        """Compute the N_PROF priority order, from the sensors of the meta.
+
+        The N_PROF 0 (primary) is always first. The other N_PROF are sorted
+        alphabetically by their sensor signature: the PARAMETER_SENSOR of their
+        params in the meta, sorted and joined with ``"_"``. When several N_PROF
+        measure the same param at the same place, the first one in this order wins.
+
+        Parameters
+        ----------
+        ds_meta : xr.Dataset
+            Meta dataset of the float.
+
+        Returns
+        -------
+        list[int]
+            N_PROF indices in priority order, ex: ``[0, 2, 1]``.
+
+        Warns
+        -----
+        UserWarning
+            If the meta has no PARAMETER_SENSOR (meta before v3.1), the N_PROF
+            order of the profile file is kept.
+
+        Notes
+        -----
+        MATLAB equivalent: :matsprof:`mono:ARGO_simplified_profile:L2816-L2843`
+        """
+
+        # get PARAMETER/STATION_PARAMETERS from B or C (core-only cycle)
+        ds_used = self._dataset_with_params()
+        n_prof = ds_used.sizes["N_PROF"]
+
+        # meta before v3.1 without PARAMETER_SENSOR ==> keep the N_PROF order of the file
+        if "PARAMETER_SENSOR" not in ds_meta:
+            format_version = str(ds_meta["FORMAT_VERSION"].values).strip()
+            message = (
+                f"cycle {self.cycle_number}{self.direction}: no PARAMETER_SENSOR in meta "
+                f"(FORMAT_VERSION {format_version}), N_PROF order of the profile file kept"
+            )
+            warnings.warn(message)
+            return list(range(n_prof))
+
+        # PARAMETER_SENSOR of each PARAMETER in the meta
+        # ex : {"PRES": "CTD_PRES", "DOXY": "OPTODE_DOXY", ...}
+        parameter_sensors = map_vars_to_dict(ds_meta, "PARAMETER", "PARAMETER_SENSOR", duplicate=True)
+
+        # sensor signature of each N_PROF
+        # ex : PRES, DOXY --> "CTD_PRES_OPTODE_DOXY"
+        signatures = []
+        for idx in range(n_prof):
+
+            # params of this nprof, first calibration only like MATLAB PARAMETER(:,:,1,i)
+            parameters = np.char.strip(ds_used.PARAMETER.isel(N_PROF=idx, N_CALIB=0).values)
+            station_parameters = np.char.strip(ds_used.STATION_PARAMETERS.isel(N_PROF=idx).values)
+            nprof_params = set(parameters).union(station_parameters)
+            nprof_params.discard("")
+
+            # sensors of these params in the meta, sorted and joined
+            nprof_sensors = []
+            for param, sensor in parameter_sensors.items():
+                if param in nprof_params:
+                    nprof_sensors.append(sensor)
+            signatures.append("_".join(sorted(nprof_sensors)))
+
+        # N_PROF 0 is first and the others are sorted by signature[idx] or idx if 2 same signature[idx]
+        others = []
+        for idx in range(1, n_prof):
+            others.append((signatures[idx], idx))
+        others.sort()
+
+        asort = [0]
+        for signature, idx in others:
+            asort.append(idx)
+
+        return asort
 
     def build_S_dataset(self) -> xr.Dataset:
         """Merge the core and B datasets in one dataset S. TODO."""

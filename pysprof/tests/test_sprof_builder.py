@@ -13,6 +13,7 @@ def meta():
     """
     return xr.Dataset(
         {
+            "FORMAT_VERSION": ((), "3.1"),
             "PARAMETER": ("N_PARAM", ["PRES", "DOXY", "DOXY2"]),
             "PARAMETER_SENSOR": ("N_PARAM", ["CTD_PRES", "OPTODE_DOXY", "OPTODE_DOXY_2"]),
             "LAUNCH_CONFIG_PARAMETER_NAME": (
@@ -29,9 +30,8 @@ def meta():
 # ----------------------------------------------------------------------
 
 
-def test_check_meta():
-    """A meta with PARAMETER is accepted."""
-    meta = xr.Dataset({"PARAMETER": ("N_PARAM", ["PRES", "TEMP"])})
+def test_check_meta(meta):
+    """A meta with PARAMETER, PARAMETER_SENSOR and FORMAT_VERSION is accepted."""
     SProfBuilder(meta, {})
 
 
@@ -54,6 +54,16 @@ def test_check_meta_no_offset_without_parameter_sensor(meta):
                                             ["CONFIG_CycleTime_hours", "CONFIG_Other"],
                                         )
     SProfBuilder(meta.drop_vars("PARAMETER_SENSOR"), {})
+
+
+def test_check_meta_no_parameter_sensor_no_format_version(meta):
+    """No PARAMETER_SENSOR and no FORMAT_VERSION, the whole float is abandoned."""
+    meta["LAUNCH_CONFIG_PARAMETER_NAME"] = (
+        "N_LAUNCH_CONFIG_PARAM",
+        ["CONFIG_CycleTime_hours", "CONFIG_Other"],
+    )
+    with pytest.raises(ValueError, match="FORMAT_VERSION"):
+        SProfBuilder(meta.drop_vars(["PARAMETER_SENSOR", "FORMAT_VERSION"]), {})
 
 
 # ----------------------------------------------------------------------
